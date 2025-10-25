@@ -11,7 +11,7 @@ import {
   generateEmailVerificationToken
 } from '../services/auth.service';
 import { sendVerificationEmail } from '../services/email.service';
-import { logger } from '../utils/logger';
+import logger from '../utils/logger';
 import { prisma } from '..';
 
 type SignupRequest = {

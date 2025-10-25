@@ -44,12 +44,13 @@ model User {
   avatar                  String?
   role                    UserRole            @default(USER)
   isEmailVerified         Boolean             @default(false)
+  isActive                Boolean             @default(true)
   emailVerificationToken  String?
   emailVerificationExpires DateTime?
   passwordResetToken      String?
   passwordResetExpires    DateTime?
   trustScore              Float               @default(0)
-  lastActive              DateTime?
+  lastActive              DateTime?           @default(now())
   createdAt               DateTime            @default(now())
   updatedAt               DateTime            @updatedAt
   
@@ -57,12 +58,13 @@ model User {
   sentMessages            Message[]           @relation("SentMessages")
   receivedMessages        Message[]           @relation("ReceivedMessages")
   sentBookings            Booking[]           @relation("UserBookings")
-  receivedBookings        Booking[]           @relation("ProviderBookings", fields: [id], references: [providerId])
+  receivedBookings        Booking[]           @relation("ProviderBookings")
   sentReviews             Review[]            @relation("UserReviews")
   receivedReviews         Review[]            @relation("ProviderReviews")
   providerProfile         ProviderProfile?
   notifications           Notification[]
   trustScoreHistory       TrustScoreHistory[]
+}
 
 model ProviderProfile {
   id                      String              @id @default(uuid())
@@ -116,6 +118,7 @@ model Booking {
   user                    User                @relation("UserBookings", fields: [userId], references: [id])
   providerId              String
   provider                ProviderProfile     @relation("ProviderBookings", fields: [providerId], references: [id])
+  providerUser            User                @relation("ProviderBookings", fields: [providerId], references: [id], map: "Booking_providerUser_fkey")
   serviceId               String?
   service                 Service?            @relation("ServiceBookings", fields: [serviceId], references: [id])
   status                  BookingStatus       @default(PENDING)

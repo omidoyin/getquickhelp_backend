@@ -1,5 +1,5 @@
 import nodemailer from 'nodemailer';
-import { logger } from '../utils/logger';
+import logger from '../utils/logger';
 
 // Create a transporter object using the default SMTP transport
 const transporter = nodemailer.createTransport({

@@ -1,11 +1,16 @@
-import { body, param, query } from 'express-validator';
-import { Request, Response, NextFunction } from 'express';
+import { body, param, validationResult, type ValidationChain } from 'express-validator';
+import type { Request, Response, NextFunction } from 'express';
 import { StatusCodes } from 'http-status-codes';
-import { prisma } from '..';
-import { logger } from '../utils/logger';
+import prisma from '../lib/prisma.js';
+
+type ErrorResponse = {
+  status: string;
+  message: string;
+  errors: Array<{ field: string; message: string }>;
+};
 
 // Custom validator to check if email is already in use
-export const emailExists = async (email: string) => {
+export const emailExists = async (email: string): Promise<boolean> => {
   const user = await prisma.user.findUnique({
     where: { email },
     select: { id: true },
@@ -17,7 +22,7 @@ export const emailExists = async (email: string) => {
 };
 
 // Custom validator to check if email exists in the database
-export const emailNotExists = async (email: string) => {
+export const emailNotExists = async (email: string): Promise<boolean> => {
   const user = await prisma.user.findUnique({
     where: { email },
     select: { id: true },
@@ -29,20 +34,14 @@ export const emailNotExists = async (email: string) => {
 };
 
 // Validation chain for signup
-export const validateSignup = [
+export const validateSignup: ValidationChain[] = [
   body('email')
     .trim()
-    .notEmpty()
-    .withMessage('Email is required')
+    .toLowerCase()
     .isEmail()
     .withMessage('Please provide a valid email')
-    .normalizeEmail()
     .custom(emailExists),
-  
   body('password')
-    .trim()
-    .notEmpty()
-    .withMessage('Password is required')
     .isLength({ min: 8 })
     .withMessage('Password must be at least 8 characters long')
     .matches(/[A-Z]/)
@@ -50,75 +49,54 @@ export const validateSignup = [
     .matches(/[a-z]/)
     .withMessage('Password must contain at least one lowercase letter')
     .matches(/[0-9]/)
-    .withMessage('Password must contain at least one number')
-    .matches(/[^A-Za-z0-9]/)
-    .withMessage('Password must contain at least one special character'),
-
+    .withMessage('Password must contain at least one number'),
+  body('confirmPassword').custom((value, { req }) => {
+    if (value !== req.body.password) {
+      throw new Error('Passwords do not match');
+    }
+    return true;
+  }),
   body('firstName')
     .trim()
     .notEmpty()
-    .withMessage('First name is required')
-    .isLength({ min: 2, max: 50 })
-    .withMessage('First name must be between 2 and 50 characters'),
-
+    .withMessage('First name is required'),
   body('lastName')
     .trim()
     .notEmpty()
-    .withMessage('Last name is required')
-    .isLength({ min: 2, max: 50 })
-    .withMessage('Last name must be between 2 and 50 characters'),
-
-  body('phone')
-    .optional({ checkFalsy: true })
-    .trim()
-    .isMobilePhone('any')
-    .withMessage('Please provide a valid phone number'),
-
+    .withMessage('Last name is required'),
   body('role')
-    .optional()
-    .isIn(['USER', 'PROVIDER'])
-    .withMessage('Invalid role'),
+    .isIn(['user', 'provider'])
+    .withMessage('Invalid user type'),
 ];
 
 // Validation chain for login
-export const validateLogin = [
+export const validateLogin: ValidationChain[] = [
   body('email')
     .trim()
-    .notEmpty()
-    .withMessage('Email is required')
+    .toLowerCase()
     .isEmail()
-    .withMessage('Please provide a valid email')
-    .normalizeEmail()
-    .custom(emailNotExists),
-
+    .withMessage('Please provide a valid email'),
   body('password')
-    .trim()
     .notEmpty()
     .withMessage('Password is required'),
 ];
 
 // Validation chain for forgot password
-export const validateForgotPassword = [
+export const validateForgotPassword: ValidationChain[] = [
   body('email')
     .trim()
-    .notEmpty()
-    .withMessage('Email is required')
+    .toLowerCase()
     .isEmail()
     .withMessage('Please provide a valid email')
-    .normalizeEmail()
     .custom(emailNotExists),
 ];
 
 // Validation chain for reset password
-export const validateResetPassword = [
-  param('token')
+export const validateResetPassword: ValidationChain[] = [
+  body('token')
     .notEmpty()
-    .withMessage('Token is required'),
-
+    .withMessage('Reset token is required'),
   body('password')
-    .trim()
-    .notEmpty()
-    .withMessage('Password is required')
     .isLength({ min: 8 })
     .withMessage('Password must be at least 8 characters long')
     .matches(/[A-Z]/)
@@ -126,85 +104,66 @@ export const validateResetPassword = [
     .matches(/[a-z]/)
     .withMessage('Password must contain at least one lowercase letter')
     .matches(/[0-9]/)
-    .withMessage('Password must contain at least one number')
-    .matches(/[^A-Za-z0-9]/)
-    .withMessage('Password must contain at least one special character'),
-];
-
-// Validation chain for update password
-export const validateUpdatePassword = [
-  body('currentPassword')
-    .trim()
-    .notEmpty()
-    .withMessage('Current password is required'),
-
-  body('newPassword')
-    .trim()
-    .notEmpty()
-    .withMessage('New password is required')
-    .isLength({ min: 8 })
-    .withMessage('Password must be at least 8 characters long')
-    .matches(/[A-Z]/)
-    .withMessage('Password must contain at least one uppercase letter')
-    .matches(/[a-z]/)
-    .withMessage('Password must contain at least one lowercase letter')
-    .matches(/[0-9]/)
-    .withMessage('Password must contain at least one number')
-    .matches(/[^A-Za-z0-9]/)
-    .withMessage('Password must contain at least one special character'),
-
-  body('confirmPassword')
-    .trim()
-    .notEmpty()
-    .withMessage('Please confirm your new password')
-    .custom((value, { req }) => {
-      if (value !== req.body.newPassword) {
-        throw new Error('Passwords do not match');
-      }
-      return true;
-    }),
+    .withMessage('Password must contain at least one number'),
+  body('confirmPassword').custom((value, { req }) => {
+    if (value !== req.body.password) {
+      throw new Error('Passwords do not match');
+    }
+    return true;
+  }),
 ];
 
 // Validation chain for email verification
-export const validateEmailVerification = [
+export const validateEmailVerification: ValidationChain[] = [
   param('token')
     .notEmpty()
     .withMessage('Verification token is required'),
 ];
 
-// Middleware to handle validation errors
-export const validate = (req: Request, res: Response, next: NextFunction) => {
-  const errors = req.validationErrors();
-  if (errors) {
-    const errorMessages = errors.map((err: any) => ({
-      field: err.param,
-      message: err.msg,
+// Unified validation middleware
+export const validate = (req: Request, res: Response, next: NextFunction): void => {
+  const errors = validationResult(req);
+  
+  if (!errors.isEmpty()) {
+    const errorMessages = errors.array().map((err) => ({
+      field: 'param' in err ? String(err.param) : '',
+      message: String(err.msg),
     }));
 
-    return res.status(StatusCodes.UNPROCESSABLE_ENTITY).json({
+    const response: ErrorResponse = {
       status: 'error',
       message: 'Validation failed',
-      errors: errorMessages,
-    });
+      errors: errorMessages as Array<{ field: string; message: string }>,
+    };
+
+    res.status(StatusCodes.UNPROCESSABLE_ENTITY).json(response);
+    return;
   }
+  
   next();
 };
 
-// Add this line to handle async validation errors
-// @ts-ignore - Add this line to handle express-validator async validation
-export const handleValidationErrors = (req: Request, res: Response, next: NextFunction) => {
-  const errors = req.validationErrors();
-  if (errors) {
-    const errorMessages = errors.map((err: any) => ({
-      field: err.param,
-      message: err.msg,
-    }));
+// Validation for updating password
+export const validateUpdatePassword: ValidationChain[] = [
+  body('currentPassword')
+    .notEmpty()
+    .withMessage('Current password is required'),
+  body('newPassword')
+    .isLength({ min: 8 })
+    .withMessage('New password must be at least 8 characters long')
+    .matches(/[A-Z]/)
+    .withMessage('New password must contain at least one uppercase letter')
+    .matches(/[a-z]/)
+    .withMessage('New password must contain at least one lowercase letter')
+    .matches(/[0-9]/)
+    .withMessage('New password must contain at least one number'),
+  body('confirmNewPassword').custom((value, { req }) => {
+    if (value !== req.body.newPassword) {
+      throw new Error('New passwords do not match');
+    }
+    return true;
+  }),
+];
 
-    return res.status(StatusCodes.UNPROCESSABLE_ENTITY).json({
-      status: 'error',
-      message: 'Validation failed',
-      errors: errorMessages,
-    });
-  }
-  next();
-};
+// Alias for backward compatibility
+export const handleValidationErrors = validate;

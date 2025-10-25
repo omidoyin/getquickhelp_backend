@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 import { prisma } from '..';
-import { logger } from '../utils/logger';
+import logger from '../utils/logger';
 import { sendEmail } from './email.service';
 
 type SignupInput = {

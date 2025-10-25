@@ -15,7 +15,7 @@ import bookingRoutes from './routes/booking.routes';
 import chatRoutes from './routes/chat.routes';
 import reviewRoutes from './routes/review.routes';
 import { initializeSocket } from './sockets';
-import { logger } from './utils/logger';
+import logger from './utils/logger';
 
 // Initialize Prisma Client
 export const prisma = new PrismaClient();

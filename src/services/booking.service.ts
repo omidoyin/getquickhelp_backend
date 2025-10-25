@@ -253,7 +253,7 @@ export const bookingService = {
   },
 
   // Helper: Notify provider about new booking
-  private async notifyProvider(booking: any) {
+  async notifyProvider(booking: any) {
     const providerEmail = booking.provider.user.email;
     const userName = `${booking.user.firstName} ${booking.user.lastName}`;
     const serviceName = booking.service?.title || 'service';
@@ -266,14 +266,14 @@ export const bookingService = {
         <p>You have received a new booking request from ${userName} for ${serviceName}.</p>
         <p>Scheduled for: ${new Date(booking.scheduledDate).toLocaleString()}</p>
         <p>Location: ${booking.address}</p>
-        <p>Notes: ${booking.notes || 'None'}</p>
+        <p>Notes: ${booking.notes || 'No additional notes'}</p>
         <p>Please log in to your account to accept or reject this request.</p>
       `,
     });
   },
 
   // Helper: Notify about booking status update
-  private async notifyStatusUpdate(booking: any) {
+  async notifyStatusUpdate(booking: any) {
     const isProvider = booking.provider.user.id === booking.updatedBy;
     const recipientEmail = isProvider ? booking.user.email : booking.provider.user.email;
     const recipientName = isProvider ? `${booking.user.firstName} ${booking.user.lastName}` : `${booking.provider.user.firstName} ${booking.provider.user.lastName}`;
